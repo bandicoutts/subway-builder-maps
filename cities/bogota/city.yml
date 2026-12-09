@@ -1,0 +1,58 @@
+# Bogotá — Subway Builder map configuration
+# Single source of truth for this city's build. Values marked DRAFT are
+# placeholders pending the linked Linear card; the build fails loudly if
+# a draft value is still present.
+
+city: bogota
+name: "Bogotá"
+country: CO
+code: BOG                 # check: reserved vanilla codes + registry issues (SUB-7)
+version: 0.1.0
+
+# Scope decision: city + inner ring (Bogotá D.C. + Soacha + El Dorado airport),
+# not the full RMSP-style agglomeration. Keeps tile size and demand-matrix
+# build times sane while covering the real commute shed.
+extent:
+  bbox: [-74.35, 4.35, -73.95, 4.90]   # DRAFT — confirm against OSM coverage (SUB-6)
+  municipalities:
+    - bogota-dc
+    - soacha
+
+initial_view_state:
+  latitude: 4.65
+  longitude: -74.10
+  zoom: 12
+
+sources:
+  residents:
+    dataset: "DANE CNPV 2018 (manzana level)"
+    url: https://microdatos.dane.gov.co/index.php/catalog/752
+    note: urban population per city block; watch special tract types
+  jobs:
+    dataset: "EMBUE (DANE business register)"
+    note: municipality control totals + establishment locations
+  od_pairs:
+    dataset: "Encuesta de Movilidad 2019 (ZAT zones)"
+    url: https://datosabiertos.bogota.gov.co/en/dataset/encuesta_movilidad_bogota
+    mirror: https://github.com/RacoFernandez/enmodo/tree/main/bogota/2019
+    note: matriz_zonas_trabajo feeds the OSRM drive-time matrix; ZAT
+          shapefile provides geometry; mirror repo is unlicensed, cite as
+          mirror only
+  drive_times:
+    engine: osrm
+    extract: https://download.geofabrik.de/south-america/colombia-latest.osm.pbf
+  basemap:
+    tool: depot MapGen
+    labels_tiers: null    # DRAFT — set after check_labels output in M1
+
+build:
+  maxzoom: 15
+  ncores: 8              # adjust to machine
+  building_index_filter_size: 40   # depot default; tune after in-game QA
+
+release:
+  update_json: cities/bogota/update.json
+  tag_prefix: v          # e.g. v1.0.0-BOG
+
+qa:
+  in_game_checklist: docs/qa-checklist.md   # to be written (M4 card)
