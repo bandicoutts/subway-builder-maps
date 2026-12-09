@@ -111,6 +111,9 @@ def make_mapgen(cfg, stage):
           " maxzoom=" + str(build["maxzoom"]) + " ncores=" + str(build["ncores"]) +
           " ram=" + str(build.get("ram", 8)) +
           " index_filter=" + str(build["building_index_filter_size"]) + "m2")
+    # depot 1.2.7 requires the outputdir to exist; it only creates the
+    # city subfolder inside it.
+    BUILD_DIR.mkdir(parents=True, exist_ok=True)
     return MapGen(
         city=cfg["code"],
         bbox=bbox,
