@@ -13,7 +13,7 @@ version: 0.1.0
 # not the full RMSP-style agglomeration. Keeps tile size and demand-matrix
 # build times sane while covering the real commute shed.
 extent:
-  bbox: [-74.35, 4.35, -73.95, 4.90]   # DRAFT — confirm against OSM coverage (SUB-6)
+  bbox: [-74.35, 4.35, -73.95, 4.90]   # confirmed 2026-12-10: dense OSM coverage in all 4 quadrants (SUB-6)
   municipalities:
     - bogota-dc
     - soacha
@@ -44,6 +44,8 @@ sources:
     extract: https://download.geofabrik.de/south-america/colombia-latest.osm.pbf
   basemap:
     tool: depot MapGen
+    osm_extract: data/colombia-latest.osm.pbf   # Geofabrik, pulled 2026-12-10 (data as of 2026-12-08)
+    buildings_probe: 194165    # building ways inside bbox at probe time (SUB-8)
     labels_tiers: null    # DRAFT — set after check_labels output in M1
 
 build:
@@ -57,4 +59,3 @@ release:
 
 qa:
   in_game_checklist: docs/qa-checklist.md   # to be written (M4 card)
-","uri":"repo://bandicoutts/subway-builder-maps/sha/f776fb0223d2034150dcac713ab90b8575d627b7/contents/cities/bogota/city.yml"},"type":"resource
