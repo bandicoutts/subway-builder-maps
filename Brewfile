@@ -15,11 +15,14 @@ brew "mapshaper"     # shapefile/GeoJSON cleaning and simplification
 brew "sqlite"        # tile and demand-data storage
 
 # Runtimes for depot + planetiler
-brew "node"           # depot CLI
+brew "node"           # depot CLI deps + mapshaper fallback
 brew "openjdk@17"     # planetiler.jar runtime
 
-# Container runtime for depot's Docker-based steps (OSRM, etc.)
-cask "docker"
+# Python env manager for depot (environment.yml pins Python 3.13.9, geopandas etc.)
+cask "miniforge"
 
-# Note: planetiler itself is a jar downloaded separately (depot fetches it);
+# Container runtime for depot's Docker-based steps (OSRM, etc.)
+cask "docker-desktop"
+
+# Not brewable: planetiler.jar — download the release jar into .tools/ (gitignored);
 # osmium-tool + tippecanoe cover the rest of the basemap path.

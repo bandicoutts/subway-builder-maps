@@ -3,9 +3,11 @@
 cities/*/build/
 cities/*/pack/
 data/
+.tools/
 *.pmtiles
 *.osm.pbf
 *.osrm*
+*.jar
 *.zip
 
 # OS junk
