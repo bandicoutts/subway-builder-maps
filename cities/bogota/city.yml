@@ -6,7 +6,7 @@
 city: bogota
 name: "Bogotá"
 country: CO
-code: BOG                 # check: reserved vanilla codes + registry issues (SUB-7)
+code: BOG                 # verified free 2026-12-09: not in vanilla codes (50), no registry claim (SUB-7)
 version: 0.1.0
 
 # Scope decision: city + inner ring (Bogotá D.C. + Soacha + El Dorado airport),
@@ -57,3 +57,4 @@ release:
 
 qa:
   in_game_checklist: docs/qa-checklist.md   # to be written (M4 card)
+","uri":"repo://bandicoutts/subway-builder-maps/sha/f776fb0223d2034150dcac713ab90b8575d627b7/contents/cities/bogota/city.yml"},"type":"resource
