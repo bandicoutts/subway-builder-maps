@@ -1,0 +1,23 @@
+# Build artifacts and data caches stay out of git; sources are re-fetchable
+# via the per-city data manifest (URLs + sha256).
+cities/*/build/
+cities/*/pack/
+data/
+*.pmtiles
+*.osm.pbf
+*.osrm*
+*.zip
+
+# OS junk
+.DS_Store
+
+# Python
+__pycache__/
+*.egg-info/
+.venv/
+
+# Node
+node_modules/
+
+# Secrets
+.env
