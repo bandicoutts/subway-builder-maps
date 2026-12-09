@@ -40,6 +40,7 @@ sources:
           mirror only
   drive_times:
     engine: osrm
+    host_port: 5001        # macOS port 5000 is taken by AirPlay Receiver; always -p 5001:5000
     extract: https://download.geofabrik.de/south-america/colombia-latest.osm.pbf
   basemap:
     tool: depot MapGen
