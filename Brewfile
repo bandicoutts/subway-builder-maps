@@ -11,7 +11,8 @@ brew "gh"            # GitHub CLI: releases, registry submissions
 brew "osmium-tool"   # OSM data filtering / extracts
 brew "tippecanoe"    # vector tiles (ship as .pmtiles)
 brew "pmtiles"       # pmtiles inspect/convert
-brew "mapshaper"     # shapefile/GeoJSON cleaning and simplification
+# mapshaper: NOT a brew formula (brew's "mapserver" suggestion is unrelated — do not install it)
+# Install with: npm install -g mapshaper
 brew "sqlite"        # tile and demand-data storage
 
 # Runtimes for depot + planetiler
