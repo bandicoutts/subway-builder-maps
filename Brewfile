@@ -16,8 +16,8 @@ brew "pmtiles"       # pmtiles inspect/convert
 brew "sqlite"        # tile and demand-data storage
 
 # Runtimes for depot + planetiler
-brew "node"           # depot CLI deps + mapshaper fallback
-brew "openjdk@17"     # planetiler.jar runtime
+brew "node"           # depot CLI
+brew "openjdk@25"     # planetiler.jar runtime (v0.11.x requires Java 25+)
 
 # Python env manager for depot (environment.yml pins Python 3.13.9, geopandas etc.)
 cask "miniforge"
