@@ -81,10 +81,12 @@ DEFAULT_CITY_YML = REPO / "cities" / "bogota" / "city.yml"
 
 UA = "subway-builder-maps/0.1 (+https://github.com/bandicoutts/subway-builder-maps)"
 
-# Rows to grab from the DANE geoportal download page (sources.residents.url)
+# Rows to grab from the DANE geoportal download page (sources.residents.url).
+# Each entry is (row text to keep, row text that disqualifies): the
+# 'municipio clase' shapefile must not be mistaken for 'nivel de Municipio'.
 GEOPORTAL_ROWS = {
-    "manzana": "nivel de Manzana Censal",
-    "municipio": r"nivel de Municipio\b",
+    "manzana": ("nivel de Manzana Censal", None),
+    "municipio": (r"nivel de Municipio\b", "clase"),
 }
 # The municipality-level file must not match the 'municipio clase' shapefile
 SHAPEFILE_PATTERNS = {
@@ -141,10 +143,12 @@ def sha256_of(path, chunk=1 << 20):
     return h.hexdigest()
 
 
-def find_geoportal_asset(page_url, row_text, what):
+def find_geoportal_asset(page_url, row_match, what):
     """Pin the direct download URL for one row of the DANE geoportal page.
-    Dies with the candidates it found if the page structure changed, so a
-    human can pick the right file instead of the script guessing."""
+    row_match is (keep_pattern, exclude_pattern). Dies with the candidates
+    it found if the page structure changed, so a human can pick the right
+    file instead of the script guessing."""
+    row_text, exclude = row_match
     try:
         import httpx
     except ImportError:
@@ -159,6 +163,8 @@ def find_geoportal_asset(page_url, row_text, what):
             continue
         text = " ".join(re.sub(r"<[^>]+>", " ", row).split())
         if re.search(row_text, text, re.IGNORECASE):
+            if exclude and re.search(exclude, text, re.IGNORECASE):
+                continue
             hits.append((link.group(1), text[:140]))
     hits = [h for h in hits if not h[0].lower().endswith(".pdf")]
     if len(hits) != 1:
