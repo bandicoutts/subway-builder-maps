@@ -182,14 +182,18 @@ async function placeLabels(zoom) {
 }
 
 function whenIdle(map, timeoutMs) {
+  // maplibre v5 has no isIdle(); settled means every tile loaded (errored
+  // tiles count as settled) and the camera not moving/zooming/rotating.
   return new Promise(resolve => {
     const t0 = Date.now();
     const timer = setInterval(() => {
-      if (map.isIdle() || Date.now() - t0 > (timeoutMs || 30000)) {
+      const still = !map.isMoving() && !map.isZooming() && !map.isRotating();
+      const tilesOk = map.areTilesLoaded();
+      if ((still && tilesOk) || Date.now() - t0 > (timeoutMs || 30000)) {
         clearInterval(timer);
-        resolve(map.isIdle());
+        resolve(still && tilesOk);
       }
-    }, 50);
+    }, 100);
   });
 }
 
