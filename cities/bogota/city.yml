@@ -66,7 +66,10 @@ build:
   building_tile_filter_size: null    # m2 for pmtiles; null = same as index filter
   building_index_simplification: 1   # min metres between building nodes, index form
   building_tile_simplification: 1    # min metres between building nodes, pmtiles form
-  max_building_tile_size: null       # KB per tile, buildings-only; null = depot default
+  # 450 KB per tile (buildings-only), depot's default budget. Also activates
+  # --drop-smallest-as-needed, which clears tippecanoe's 200k-features/tile cap
+  # hit by the dense z12 core tiles on the first build (2026-12-10, SUB-11).
+  max_building_tile_size: 450
 
 release:
   update_json: cities/bogota/update.json
