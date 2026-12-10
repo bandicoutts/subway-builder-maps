@@ -28,6 +28,13 @@ sources:
     dataset: "MGN2018 integrado con CNPV2018, nivel de manzana censal (DANE)"
     url: https://www.dane.gov.co/files/geoportal-provisional/
     instructivo: https://www.dane.gov.co/files/geoportal-provisional/MGN2018_Integrado_CNPV2018_InstructivoUso.pdf
+    # Direct zip pins (2026-12-10): the DANE download page is now a JS
+    # single-page app, so the adapter's HTML-row scrape finds no links; the
+    # adapter prefers these files: pins (verified against the page's own
+    # bundle) and falls back to scraping url above, kept for provenance.
+    files:
+      manzana: https://www.dane.gov.co/files/geoportal-provisional/SHP_MGN2018_INTGRD_MANZ.zip
+      municipio: https://www.dane.gov.co/files/geoportal-provisional/SHP_MGN2018_INTGRD_MPIO.zip
     dir: data/dane/            # adapter download stage unzips here (gitignored)
     fields:
       persons: TPERSON_S       # persons in private households = commuting pool (SUB-13)
