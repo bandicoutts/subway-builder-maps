@@ -283,7 +283,7 @@ def read_level(data_dir, key, bbox, shapely):
     import geopandas as gpd
     path = find_shapefile(data_dir, key)
     print(f"Reading {path.relative_to(REPO)} (bbox prefilter: {bbox}) ...")
-    gdf = gpd.read_file(path, bbox=bbox)
+    gdf = gpd.read_file(path, bbox=tuple(bbox))
     if gdf.empty:
         die(f"No {key} features inside the bbox: {path}")
     box = shapely.geometry.box(*bbox)
