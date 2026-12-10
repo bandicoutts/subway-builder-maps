@@ -118,6 +118,8 @@ const packMap = new maplibregl.Map({
   interactive: false,
   fadeDuration: 0,
 });
+packMap.on("error", e => console.error("pack map error: " +
+  (e && e.error && (e.error.message || e.error) || String(e))));
 
 const refTiles = REF === "osm" ? OSM_TILES : SATELLITE_TILES;
 const refSource = {
@@ -140,6 +142,8 @@ if (REF !== "none") {
     interactive: false,
     fadeDuration: 0,
   });
+  refMap.on("error", e => console.error("ref map error: " +
+    (e && e.error && (e.error.message || e.error) || String(e))));
 }
 
 /* Labels are DOM markers fed by /labels (decoded server-side from the

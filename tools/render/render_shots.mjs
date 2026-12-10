@@ -165,8 +165,19 @@ async function main() {
     const scale = Number(args.scale || 1);
     await page.setViewport({ width: 1760, height: 700, deviceScaleFactor: scale });
     page.on("pageerror", e => console.error("  [page error] " + e.message));
-    page.on("console", m => {
-      if (m.type() === "error") console.error("  [console] " + m.text());
+    page.on("console", async m => {
+      if (m.type() !== "error") return;
+      let text = m.text();
+      if (/JSHandle/.test(text)) {
+        // console.error(obj...) arrives as handles; resolve them for the message
+        const parts = [];
+        for (const a of m.args()) {
+          try { parts.push(String(await a.jsonValue())); }
+          catch { parts.push("<unserializable>"); }
+        }
+        text = parts.join(" ");
+      }
+      console.error("  [console] " + text);
     });
     const url = `http://127.0.0.1:${port}/page?ref=${ref}` +
       `&roads=${roads ? 1 : 0}&runways=${runways ? 1 : 0}`;
