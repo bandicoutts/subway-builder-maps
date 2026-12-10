@@ -296,6 +296,50 @@ def read_level(data_dir, key, bbox, shapely):
     return gdf
 
 
+def repair_dbf_text(value):
+    """Undo cp1252 mojibake in DANE DBF municipio names.
+
+    GDAL decodes some MGN2018 DBFs as latin-1/cp1252 even though the text
+    is UTF-8, so accented names arrive double-encoded (accented letters
+    turn into stray A-tilde sequences). Encoding back to cp1252 and
+    decoding as UTF-8 restores them; text that does not survive the
+    round trip is already fine and passes through."""
+    if not isinstance(value, str):
+        return value
+    for enc in ("cp1252", "latin-1"):
+        try:
+            return value.encode(enc).decode("utf-8")
+        except (UnicodeEncodeError, UnicodeDecodeError):
+            continue
+    return value
+
+
+def mpio_names_from_municipio(data_dir, cfg, shapely, mpio_v):
+    """Backfill municipio names by code from the municipio shapefile.
+
+    The manzana level of MGN2018 integrado carries no municipio name
+    column, so report names come from the 'nivel de Municipio' file
+    (MPIO_CDPMP -> MPIO_CNMBR). Returns '' per manzana when that file or
+    its name column is unavailable; codes still identify every row."""
+    import numpy as np
+    try:
+        muni = read_level(data_dir, "municipio", cfg["extent"]["bbox"], shapely)
+    except SystemExit:
+        return np.full(len(mpio_v), "", dtype=object)
+    col_n = resolve_column(muni.columns, ["MPIO_CNMBR", "MPIO_NOMBRE",
+                                          "MPIO_NAME", "NOMBRE"],
+                           "municipality name", required=False)
+    col_c = resolve_column(muni.columns, ["MPIO_CDPMP", "MPIO_CCDGO"],
+                           "municipality code", required=False)
+    if col_n is None or col_c is None:
+        return np.full(len(mpio_v), "", dtype=object)
+    names = {}
+    for _, row in muni.iterrows():
+        names[str(row[col_c]).strip()] = repair_dbf_text(str(row[col_n]).strip())
+    return np.array([names.get(str(c).strip(), "") for c in mpio_v],
+                     dtype=object)
+
+
 def stage_build(cfg):
     gpd, np, pd, shapely = geo_libs()
 
@@ -322,7 +366,8 @@ def stage_build(cfg):
         "LEA dwelling units")
     col_mpio = resolve_column(manz.columns, ["MPIO_CDPMP", "MPIO_CCDGO"],
                               "municipality code")
-    col_mpionm = resolve_column(manz.columns, ["MPIO_CNMBR"],
+    col_mpionm = resolve_column(manz.columns, ["MPIO_CNMBR", "MPIO_NOMBRE",
+                                              "MPIO_NAME"],
                                 "municipality name", required=False)
 
     persons = pd.to_numeric(manz[col_persons], errors="coerce")
@@ -401,6 +446,10 @@ def stage_build(cfg):
     mpio_v = manz[col_mpio].astype(str).to_numpy()
     mpionm_v = (manz[col_mpionm].astype(str).to_numpy()
                 if col_mpionm else np.full(len(manz), ""))
+    if not col_mpionm:
+        print("Manzana level has no municipio name column; "
+              "backfilling names by code from the municipio shapefile ...")
+        mpionm_v = mpio_names_from_municipio(data_dir, cfg, shapely, mpio_v)
 
     points, sidecar = [], []
     n_snap = 0
@@ -490,11 +539,18 @@ def build_report(cfg, manz, mpio_v, mpionm_v, persons_v, lea_v, leau_v,
     lines.append("top 10 LEA tracts by persons (sanity check: the big prisons")
     lines.append("and hospital institutions should be visible here):")
     order = sorted(range(len(lea_v)), key=lambda i: -lea_v[i])[:10]
+    n_lea_rows = 0
     for i in order:
         if lea_v[i] <= 0:
             break
+        n_lea_rows += 1
         lines.append(f"  {mpionm_v[i]:<24} persons in LEA {int(lea_v[i]):>7,}   "
                      f"LEA units {int(leau_v[i]):>4}   manzanas kept: {bool(keep[i])}")
+    if n_lea_rows == 0:
+        lines.append("  (none: this release of the manzana level zeroes LEA")
+        lines.append("   persons and LEA dwelling units, so institutional sites")
+        lines.append("   surface as zero-person manzanas, already excluded by")
+        lines.append("   min_manzana_persons)")
     lines.append("")
 
     lines.append("reconciliation against municipio control totals")
