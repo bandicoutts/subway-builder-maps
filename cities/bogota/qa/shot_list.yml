@@ -1,0 +1,89 @@
+# BOG golden shot list (SUB-37): 18 fixed locations, each captured twice —
+# the pack render and a reference basemap, side by side — so build changes
+# are judged against real Bogotá, not against memory. The same list feeds
+# SUB-34's in-game QA checklist and SUB-36's autoqa capture list.
+#
+# Anchors are known-answer regression guards: a build change that flips one
+# is an instant red flag, whatever the pixel diff says.
+#   bog-core-dense      must stay the densest fabric in the set (peak-dense)
+#   bog-eastern-hills   real emptiness on the cerro (must-be-empty)
+#   bog-suba-ruralbelt  verified-empty vereda belt NW of Suba (must-be-empty)
+#
+# Coordinates come from places.geojson label points and the top grid_stats
+# cells, not guesses. Rendered by tools/render/render_shots.mjs.
+
+pack_ref: satellite   # reference basemap: satellite (Esri World Imagery) | osm | none
+
+shots:
+  - id: bog-core-dense
+    center: [-74.1265, 4.7438]
+    zooms: [15, 13]
+    verifies: Densest grid cell (2,104 cleaned buildings/cell), peak fabric fidelity
+  - id: bog-historic
+    center: [-74.0555, 4.6052]
+    zooms: [13]
+    verifies: La Candelaria fringe + Monserrate backdrop
+  - id: bog-eastern-hills
+    center: [-74.05, 4.61]
+    zooms: [12]
+    verifies: Real emptiness on the cerro
+  - id: bog-chapinero
+    center: [-74.065, 4.6366]
+    zooms: [14]
+    verifies: Dense north-core mixed fabric
+  - id: bog-usaquen
+    center: [-74.0437, 4.7133]
+    zooms: [14]
+    verifies: NE residential + commercial
+  - id: bog-parque-simon-bolivar
+    center: [-74.0936, 4.6433]
+    zooms: [14]
+    verifies: Green space inside the core
+  - id: bog-kennedy
+    center: [-74.1428, 4.6218]
+    zooms: [14]
+    verifies: West dense mid-city
+  - id: bog-ciudad-bolivar
+    center: [-74.1672, 4.6268]
+    zooms: [14]
+    verifies: Dense south on slopes (1,877 buildings/cell)
+  - id: bog-eltunal
+    center: [-74.13, 4.5758]
+    zooms: [14]
+    verifies: SE mid-density
+  - id: bog-bosa
+    center: [-74.1943, 4.618]
+    zooms: [14]
+    verifies: SW dense district
+  - id: bog-engativa
+    center: [-74.1417, 4.7153]
+    zooms: [14]
+    verifies: NW dense district
+  - id: bog-soacha
+    center: [-74.2118, 4.5827]
+    zooms: [14]
+    verifies: Satellite city outside Bogotá D.C.
+  - id: bog-sibate
+    center: [-74.2594, 4.4916]
+    zooms: [13]
+    verifies: Far SW rural edge of bbox
+  - id: bog-airport
+    center: [-74.1418, 4.6993]
+    zooms: [13]
+    verifies: El Dorado runways/taxiways render
+  - id: bog-tibabuyes
+    center: [-74.1166, 4.7496]
+    zooms: [14]
+    verifies: Juan Amarillo / Tibabuyes wetland, water edges
+  - id: bog-guaymaral
+    center: [-74.0551, 4.8146]
+    zooms: [13]
+    verifies: North rural edge + wetland
+  - id: bog-suba-ruralbelt
+    center: [-74.183, 4.71]
+    zooms: [13]
+    verifies: Verified-empty vereda belt NW of Suba
+  - id: bog-overview
+    center: [-74.099, 4.62]
+    zooms: [11]
+    verifies: Labels, LOD sparseness baseline

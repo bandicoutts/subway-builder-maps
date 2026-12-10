@@ -350,9 +350,15 @@ def pmtiles_entries(path, header):
     addressed = sum(e["run_length"] for e in entries)
     if header.addressed_tiles and addressed != header.addressed_tiles:
         raise ValueError(f"{path}: header claims {header.addressed_tiles} tiles, directory addresses {addressed}")
-    total = sum(e["length"] for e in entries)
+    # PMTiles deduplication lets identical tiles at non-consecutive tile ids
+    # share one data blob, so several entries can carry the same (offset,
+    # length). The tile-data section is the union of those blobs, not the
+    # per-entry sum; sum one length per distinct offset or a deduplicated
+    # archive fails this check by its shared blobs' sizes.
+    total = sum({e["offset"]: e["length"] for e in entries}.values())
     if header.tile_data_length and total != header.tile_data_length:
-        raise ValueError(f"{path}: header claims {header.tile_data_length} tile bytes, directory accounts for {total}")
+        raise ValueError(f"{path}: header claims {header.tile_data_length} tile bytes, "
+                         f"directory accounts for {total} across unique blobs")
     return entries
 
 

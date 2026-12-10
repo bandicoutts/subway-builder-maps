@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SUB-37 pack render harness</title>
+<link href="/node_modules/maplibre-gl/dist/maplibre-gl.css" rel="stylesheet">
+<script src="/node_modules/maplibre-gl/dist/maplibre-gl.js"></script>
+<style>
+  html, body { margin: 0; padding: 0; background: #1b1f24;
+               font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; }
+  #bar { display: flex; justify-content: space-between; align-items: baseline;
+         padding: 6px 14px; color: #e8e8e8; background: #1b1f24;
+         font-size: 12px; }
+  #bar b { font-size: 14px; }
+  body.refnone #cell-ref { display: none; }
+  .row { display: flex; }
+  .cell { position: relative; }
+  .map { width: 880px; height: 660px; }
+  .cap { position: absolute; left: 8px; bottom: 8px; color: #fff;
+         font-size: 11px; background: rgba(15, 17, 20, 0.72);
+         padding: 2px 8px; border-radius: 3px; z-index: 5; }
+  .lbl { position: absolute; transform: translate(-50%, -50%);
+         color: #22252b; white-space: nowrap; pointer-events: none; z-index: 4;
+         text-shadow: -1px -1px 0 #fff, 1px -1px 0 #fff,
+                      -1px 1px 0 #fff, 1px 1px 0 #fff, 0 0 2px #fff; }
+  .lbl.city { font-size: 15px; font-weight: 700; }
+  .lbl.suburb { font-size: 12.5px; font-weight: 600; }
+  .lbl.neighborhood { font-size: 10.5px; font-weight: 500; }
+</style>
+</head>
+<body>
+<div id="bar"><b id="shot">&hellip;</b><span id="meta"></span></div>
+<div class="row">
+  <div class="cell"><div id="pack" class="map"></div>
+    <div class="cap" id="capP">pack render</div></div>
+  <div class="cell" id="cell-ref"><div id="ref" class="map"></div>
+    <div class="cap" id="capR">reference</div></div>
+</div>
+<script>
+"use strict";
+/* Written by render_shots.mjs through the query string; defaults let the
+ * page load standalone for eyeballing during development. */
+const q = new URLSearchParams(location.search);
+const REF = q.get("ref") || "satellite";
+const HAS_ROADS = q.get("roads") === "1";
+const HAS_RUNWAYS = q.get("runways") === "1";
+if (REF === "none") document.body.classList.add("refnone");
+
+const SATELLITE_TILES =
+  "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}";
+const OSM_TILES = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+
+/* Pack style: a QA approximation of the in-game renderer. Layer names and
+ * property keys are the ones depot's fix_mbtiles writes into the game's
+ * pmtiles (kind/sort_rank on buildings, water, landuse, commercial,
+ * hospital, industrial, residential; labels in city/suburb/neighborhood
+ * label layers). Roads and runways come from the pack geojson the same
+ * way the game loads them. Colors approximate the game's palette; they do
+ * not need to match it pixel for pixel, only consistently between builds. */
+/* Source URLs must be absolute: maplibre v5 fetches tiles and geojson in a
+ * worker, where relative URLs cannot resolve (no document base URL). */
+const ORIGIN = location.origin;
+const packSources = { pack: { type: "vector",
+                              tiles: [ORIGIN + "/tiles/{z}/{x}/{y}.mvt"] } };
+if (HAS_ROADS) packSources.roads =
+  { type: "geojson", data: ORIGIN + "/roads.geojson" };
+if (HAS_RUNWAYS) packSources.runways =
+  { type: "geojson", data: ORIGIN + "/runways_taxiways.geojson" };
+
+const packLayers = [
+  { id: "land", type: "background", paint: { "background-color": "#e9e6de" } },
+  { id: "landuse", type: "fill", source: "pack", "source-layer": "landuse",
+    paint: { "fill-color": ["match", ["get", "kind"],
+                            ["park"], "#b4d6a6",
+                            ["aerodrome"], "#d9d6ce",
+                            "#cbe0bd"],
+             "fill-outline-color": "#a4c496", "fill-opacity": 0.9 } },
+  { id: "residential", type: "fill", source: "pack", "source-layer": "residential",
+    paint: { "fill-color": "#f0e7d9", "fill-opacity": 0.7 } },
+  { id: "hospital", type: "fill", source: "pack", "source-layer": "hospital",
+    paint: { "fill-color": "#f4dcdc", "fill-opacity": 0.7 } },
+  { id: "industrial", type: "fill", source: "pack", "source-layer": "industrial",
+    paint: { "fill-color": "#e3e1ea", "fill-opacity": 0.7 } },
+  { id: "commercial", type: "fill", source: "pack", "source-layer": "commercial",
+    paint: { "fill-color": ["match", ["get", "kind"],
+                            ["retail"], "#f6e8c8", "#f3e4c4"],
+             "fill-opacity": 0.7 } },
+  { id: "college", type: "fill", source: "pack", "source-layer": "commercial",
+    filter: ["==", ["get", "type"], "college"],
+    paint: { "fill-color": "#e9d8ef", "fill-opacity": 0.7 } },
+  { id: "water", type: "fill", source: "pack", "source-layer": "water",
+    paint: { "fill-color": "#a3c4e4", "fill-outline-color": "#8fb6d9" } },
+  { id: "runways", type: "fill", source: "runways",
+    paint: { "fill-color": ["match", ["get", "roadType"],
+                            ["runway"], "#b9b9b9", "#d0d0d0"],
+             "fill-outline-color": "#909090" } },
+  { id: "buildings", type: "fill", source: "pack", "source-layer": "buildings",
+    paint: { "fill-color": "#c8c3b9",
+             "fill-outline-color": ["step", ["zoom"],
+                                    "rgba(0,0,0,0)", 13, "#b7b2a7"] } },
+  { id: "road-casing", type: "line", source: "roads",
+    layout: { "line-cap": "round", "line-join": "round" },
+    paint: { "line-color": "#c6c1b6",
+             "line-width": ["step", ["zoom"],
+               ["match", ["get", "roadClass"],
+                 ["highway"], 2.6, ["major"], 2.0, 1.2],
+               13, ["match", ["get", "roadClass"],
+                 ["highway"], 3.4, ["major"], 2.6, 1.2],
+               14, ["match", ["get", "roadClass"],
+                 ["highway"], 3.4, ["major"], 2.6, 1.7],
+               15, ["match", ["get", "roadClass"],
+                 ["highway"], 6, ["major"], 4, 1.7]] } },
+  { id: "road-fill", type: "line", source: "roads",
+    layout: { "line-cap": "round", "line-join": "round" },
+    paint: { "line-color": "#fffdf7",
+             "line-width": ["step", ["zoom"],
+               ["match", ["get", "roadClass"],
+                 ["highway"], 1.6, ["major"], 1.2, 0.7],
+               13, ["match", ["get", "roadClass"],
+                 ["highway"], 2.2, ["major"], 1.8, 0.7],
+               14, ["match", ["get", "roadClass"],
+                 ["highway"], 2.2, ["major"], 1.8, 1.1],
+               15, ["match", ["get", "roadClass"],
+                 ["highway"], 4.4, ["major"], 3, 1.1]] } },
+].filter(layer => layer.source !== "roads" || HAS_ROADS)
+ .filter(layer => layer.source !== "runways" || HAS_RUNWAYS);
+
+const packMap = new maplibregl.Map({
+  container: "pack",
+  style: { version: 8, sources: packSources, layers: packLayers },
+  attributionControl: { compact: true },
+  interactive: false,
+  fadeDuration: 0,
+});
+packMap.on("error", e => console.error("pack map error: " +
+  (e && e.error && (e.error.message || e.error) || String(e))));
+
+const refTiles = REF === "osm" ? OSM_TILES : SATELLITE_TILES;
+const refSource = {
+  type: "raster",
+  tiles: [refTiles],
+  tileSize: 256,
+  maxzoom: 19,
+  attribution: REF === "osm"
+    ? "&copy; OpenStreetMap contributors"
+    : "Esri, Maxar, Earthstar Geographics",
+};
+let refMap = null;
+if (REF !== "none") {
+  refMap = new maplibregl.Map({
+    container: "ref",
+    style: { version: 8,
+             sources: { ref: refSource },
+             layers: [{ id: "ref", type: "raster", source: "ref" }] },
+    attributionControl: { compact: true },
+    interactive: false,
+    fadeDuration: 0,
+  });
+  refMap.on("error", e => console.error("ref map error: " +
+    (e && e.error && (e.error.message || e.error) || String(e))));
+}
+
+/* Labels are DOM markers fed by /labels (decoded server-side from the
+ * label layers), so the harness needs no glyph server and no CDN font. */
+const TIER_ZOOM = { city: 9, suburb: 11, neighborhood: 13 };
+const TIER_CAP = 80; // markers per tier per shot; QA views never need more
+let markers = [];
+
+function clearMarkers() {
+  for (const m of markers) m.remove();
+  markers = [];
+}
+
+async function placeLabels(zoom) {
+  const b = packMap.getBounds();
+  const params = new URLSearchParams({
+    zoom: String(zoom),
+    west: b.getWest().toFixed(6),
+    south: b.getSouth().toFixed(6),
+    east: b.getEast().toFixed(6),
+    north: b.getNorth().toFixed(6),
+  });
+  let fc;
+  try {
+    fc = await fetch("/labels?" + params.toString()).then(r => r.json());
+  } catch (e) {
+    return; // labels are best-effort; shots must not fail on them
+  }
+  const perTier = {};
+  for (const f of fc.features || []) {
+    const tier = f.properties.tier;
+    if (zoom < (TIER_ZOOM[tier] || 99)) continue;
+    if ((perTier[tier] = (perTier[tier] || 0) + 1) > TIER_CAP) continue;
+    const el = document.createElement("div");
+    el.className = "lbl " + tier;
+    el.textContent = f.properties.name;
+    markers.push(new maplibregl.Marker({ element: el, anchor: "center" })
+      .setLngLat(f.geometry.coordinates).addTo(packMap));
+  }
+}
+
+function whenIdle(map, timeoutMs) {
+  // maplibre v5 has no isIdle(); settled means every tile loaded (errored
+  // tiles count as settled) and the camera not moving/zooming/rotating.
+  return new Promise(resolve => {
+    const t0 = Date.now();
+    const timer = setInterval(() => {
+      const still = !map.isMoving() && !map.isZooming() && !map.isRotating();
+      const tilesOk = map.areTilesLoaded();
+      if ((still && tilesOk) || Date.now() - t0 > (timeoutMs || 30000)) {
+        clearInterval(timer);
+        resolve(still && tilesOk);
+      }
+    }, 100);
+  });
+}
+
+window.mapsReady = REF === "none"
+  ? whenIdle(packMap)
+  : Promise.all([whenIdle(packMap), whenIdle(refMap)]);
+
+window.setBar = (shotId, zoom, meta) => {
+  document.getElementById("shot").textContent = shotId + " · z" + zoom;
+  document.getElementById("meta").textContent = meta || "";
+};
+
+window.setCaps = (packCap, refCap) => {
+  document.getElementById("capP").textContent = packCap;
+  document.getElementById("capR").textContent = refCap;
+};
+
+window.renderShot = async (center, zoom) => {
+  clearMarkers();
+  const view = { center, zoom };
+  packMap.jumpTo(view);
+  if (refMap) refMap.jumpTo(view);
+  const idles = [whenIdle(packMap)];
+  if (refMap) idles.push(whenIdle(refMap));
+  const states = await Promise.all(idles);
+  await placeLabels(zoom);
+  await new Promise(r => setTimeout(r, 250)); // raster tile settle
+  return { packIdle: states[0], refIdle: refMap ? states[1] : true };
+};
+</script>
+</body>
+</html>
