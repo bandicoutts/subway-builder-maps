@@ -310,10 +310,12 @@ def stage_build(cfg):
     manz = read_level(data_dir, "manzana", bbox, shapely)
 
     col_persons = resolve_column(
-        manz.columns, [fields.get("persons", "TPERSON_S"), "STPERSON_S"],
+        manz.columns, [fields.get("persons", "TPERSON_S"), "PERSONAS_S",
+                       "STPERSON_S"],
         "persons in private households")
     col_lea = resolve_column(
-        manz.columns, [fields.get("persons_lea", "TPERSON_L"), "STPERSON_L"],
+        manz.columns, [fields.get("persons_lea", "TPERSON_L"), "PERSONAS_L",
+                       "STPERSON_L"],
         "persons in LEA")
     col_leau = resolve_column(
         manz.columns, [fields.get("lea_units", "TP9_4_USO"), "STP9_4_USO"],
@@ -505,7 +507,8 @@ def build_report(cfg, manz, mpio_v, mpionm_v, persons_v, lea_v, leau_v,
     if muni is None:
         lines.append("  municipio shapefile not found; skipped (run download first)")
     else:
-        col_m = resolve_column(muni.columns, ["TP27_PERS", "STP27_PERS", "PERSONAS"],
+        col_m = resolve_column(muni.columns, ["TP27_PERSO", "TP27_PERS",
+                                              "STP27_PERS", "PERSONAS"],
                                "municipality total persons", required=False)
         col_mc = resolve_column(muni.columns, ["MPIO_CDPMP", "MPIO_CCDGO"],
                                 "municipality code", required=False)
