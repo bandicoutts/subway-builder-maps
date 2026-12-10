@@ -25,9 +25,20 @@ initial_view_state:
 
 sources:
   residents:
-    dataset: "DANE CNPV 2018 (manzana level)"
-    url: https://microdatos.dane.gov.co/index.php/catalog/752
-    note: urban population per city block; watch special tract types
+    dataset: "MGN2018 integrado con CNPV2018, nivel de manzana censal (DANE)"
+    url: https://www.dane.gov.co/files/geoportal-provisional/
+    instructivo: https://www.dane.gov.co/files/geoportal-provisional/MGN2018_Integrado_CNPV2018_InstructivoUso.pdf
+    dir: data/dane/            # adapter download stage unzips here (gitignored)
+    fields:
+      persons: TPERSON_S       # persons in private households = commuting pool (SUB-13)
+      persons_lea: TPERSON_L  # persons in lugares especiales de alojamiento
+      lea_units: TP9_4_USO    # dwelling units with LEA use
+    note: urban population per census block; anonymisation suppresses small
+          manzanas (nulls), which the adapter counts and reconciles against
+          municipio control totals instead of guessing; manzanas with LEA
+          presence (prisons, barracks, hospitals) are flagged so their
+          residents never join the commuting pool; rural/dispersed persons
+          are out of M2 v1 scope
   jobs:
     dataset: "EMBUE (DANE business register)"
     note: municipality control totals + establishment locations
@@ -70,6 +81,13 @@ build:
   # --drop-smallest-as-needed, which clears tippecanoe's 200k-features/tile cap
   # hit by the dense z12 core tiles on the first build (2026-12-10, SUB-11).
   max_building_tile_size: 450
+
+# Demand build (M2). tools/adapters/colombia/dane_cnpv.py reads these knobs
+# (SUB-13); jobs (SUB-14), pairs (SUB-15) and OSRM (SUB-16) extend here.
+demand:
+  min_manzana_persons: 1     # drop manzanas below this commuting-pool size
+  snap_points_to: cities/bogota/build/BOG/buildings_cleaned.json
+  out_dir: cities/bogota/build/BOG
 
 release:
   update_json: cities/bogota/update.json
