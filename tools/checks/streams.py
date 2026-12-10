@@ -14,7 +14,8 @@ Formats covered:
     iter_index_cells        buildings_index.json grid cells
     pmtiles_header          PMTiles v3 127-byte header
     pmtiles_metadata        the archive's JSON metadata (vector_layers)
-    pmtiles_entries         directory entries (tile id/offset/length/run)
+    pmtiles_entries         tile entries of the directory tree, with leaf
+                            directories followed when the root overflows
     tileid_to_zxy / zxy_to_tileid   Hilbert tile ids (spec test vectors
                             are exercised in smoke_test.py)
     iter_tiles              every tile decompressed, with per-layer MVT
@@ -22,7 +23,10 @@ Formats covered:
 
 PMTiles v3 and MVT are read straight from the specs:
     PMTiles v3: 127-byte header, gzip/brotli directories, varint-encoded
-    entries (delta tile ids, run lengths, lengths, contiguous offsets).
+    entries (delta tile ids, run lengths, lengths, contiguous offsets);
+    run length 0 marks a leaf-directory reference (offset/length inside
+    the leaf section), and leaf entries tile offsets are relative to the
+    tile data section like any root tile entry.
     MVT (Mapbox Vector Tile): protobuf wire format; only layer names and
     feature counts are needed, so no geometry is decoded.
 """
@@ -308,21 +312,17 @@ def _read_varints(buf):
     return out
 
 
-def pmtiles_entries(path, header):
-    """Decode the root directory. Returns a list of dicts with tile_id,
-    offset, length, run_length, and validates the archive against the
-    totals claimed in the header (raises ValueError on a mismatch)."""
-    with _binary_source(path) as f:
-        f.seek(header.root_dir_offset)
-        blob = f.read(header.root_dir_length)
-    if header.leaf_dir_length:
-        raise ValueError(f"{path}: leaf directories are not supported by this reader")
-    data = _read_varints(_decompress(blob, header.internal_compression, "root directory", path))
+def _parse_directory(data, path, what):
+    """Decode one serialized directory (root or leaf) of varints into
+    entries with tile_id/run_length/length/offset. Offsets follow the
+    spec's encoding: 0 means contiguous with the previous entry, any
+    other value is offset + 1."""
     if not data:
-        raise ValueError(f"{path}: root directory is empty")
+        raise ValueError(f"{path}: {what} is empty")
     n = data[0]
     if len(data) != 1 + 4 * n:
-        raise ValueError(f"{path}: directory declares {n} entries but encodes {(len(data) - 1) // 4}")
+        raise ValueError(f"{path}: {what} declares {n} entries "
+                         f"but encodes {(len(data) - 1) // 4}")
     entries = []
     tile_id = 0
     for i in range(n):
@@ -330,7 +330,6 @@ def pmtiles_entries(path, header):
         entries.append({"tile_id": tile_id,
                         "run_length": data[1 + n + i],
                         "length": data[1 + 2 * n + i]})
-    offset = None
     for i in range(n):
         value = data[1 + 3 * n + i]
         if value == 0 and i > 0:
@@ -338,18 +337,64 @@ def pmtiles_entries(path, header):
         else:
             offset = value - 1
         entries[i]["offset"] = offset
-    for i in range(1, n):
+    return entries
+
+
+def pmtiles_entries(path, header):
+    """Decode the directory tree: the root directory plus every leaf
+    directory it references (archives whose root directory would exceed
+    the 16 KiB spec cap shard their entries into leaves; BOG fits in one
+    root, TYO does not). Returns the flat list of tile entries sorted by
+    tile_id, each with tile_id/offset/length/run_length (leaf references
+    are resolved, never returned; tile offsets are relative to the tile
+    data section, leaf references' offsets to the leaf section), and
+    validates the archive against the totals claimed in the header
+    (raises ValueError on a mismatch)."""
+    with _binary_source(path) as f:
+        f.seek(header.root_dir_offset)
+        blob = f.read(header.root_dir_length)
+        root = _parse_directory(
+            _read_varints(_decompress(blob, header.internal_compression,
+                                      "root directory", path)),
+            path, "root directory")
+        entries = []
+        for e in root:
+            if e["run_length"] != 0:
+                entries.append(e)
+                continue
+            if not header.leaf_dir_length:
+                raise ValueError(f"{path}: run length 0 but the archive "
+                                 f"claims no leaf directories")
+            if e["offset"] + e["length"] > header.leaf_dir_length:
+                raise ValueError(f"{path}: leaf directory at tile id "
+                                 f"{e['tile_id']} overruns the leaf section")
+            f.seek(header.leaf_dir_offset + e["offset"])
+            lblob = f.read(e["length"])
+            leaf = _parse_directory(
+                _read_varints(_decompress(lblob, header.internal_compression,
+                                          "leaf directory", path)),
+                path, "leaf directory")
+            for x in leaf:
+                if x["run_length"] == 0:
+                    raise ValueError(f"{path}: leaf directories cannot nest")
+                entries.append(x)
+    entries.sort(key=lambda e: e["tile_id"])
+    for i in range(1, len(entries)):
         if entries[i]["tile_id"] <= entries[i - 1]["tile_id"]:
-            raise ValueError(f"{path}: directory tile ids are not strictly increasing")
-        if entries[i]["run_length"] == 0:
-            raise ValueError(f"{path}: run length 0 outside leaf directories")
+            raise ValueError(f"{path}: directory tile ids are not strictly "
+                             f"increasing")
     if entries and header.clustered and entries[0]["offset"] != 0:
-        raise ValueError(f"{path}: clustered archive must start at tile-data offset 0")
-    if header.tile_entries and n != header.tile_entries:
-        raise ValueError(f"{path}: header claims {header.tile_entries} tile entries, directory has {n}")
+        raise ValueError(f"{path}: clustered archive must start at "
+                         f"tile-data offset 0")
+    # Spec: the header's tile entry count covers only entries with a run
+    # length above 0, so leaf references are excluded here.
+    if header.tile_entries and len(entries) != header.tile_entries:
+        raise ValueError(f"{path}: header claims {header.tile_entries} tile "
+                         f"entries, directories have {len(entries)}")
     addressed = sum(e["run_length"] for e in entries)
     if header.addressed_tiles and addressed != header.addressed_tiles:
-        raise ValueError(f"{path}: header claims {header.addressed_tiles} tiles, directory addresses {addressed}")
+        raise ValueError(f"{path}: header claims {header.addressed_tiles} "
+                         f"tiles, directories address {addressed}")
     # PMTiles deduplication lets identical tiles at non-consecutive tile ids
     # share one data blob, so several entries can carry the same (offset,
     # length). The tile-data section is the union of those blobs, not the
@@ -357,8 +402,9 @@ def pmtiles_entries(path, header):
     # archive fails this check by its shared blobs' sizes.
     total = sum({e["offset"]: e["length"] for e in entries}.values())
     if header.tile_data_length and total != header.tile_data_length:
-        raise ValueError(f"{path}: header claims {header.tile_data_length} tile bytes, "
-                         f"directory accounts for {total} across unique blobs")
+        raise ValueError(f"{path}: header claims {header.tile_data_length} "
+                         f"tile bytes, directories account for {total} "
+                         f"across unique blobs")
     return entries
 
 
