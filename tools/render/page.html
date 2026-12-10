@@ -57,11 +57,15 @@ const OSM_TILES = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
  * label layers). Roads and runways come from the pack geojson the same
  * way the game loads them. Colors approximate the game's palette; they do
  * not need to match it pixel for pixel, only consistently between builds. */
+/* Source URLs must be absolute: maplibre v5 fetches tiles and geojson in a
+ * worker, where relative URLs cannot resolve (no document base URL). */
+const ORIGIN = location.origin;
 const packSources = { pack: { type: "vector",
-                              tiles: ["/tiles/{z}/{x}/{y}.mvt"] } };
-if (HAS_ROADS) packSources.roads = { type: "geojson", data: "/roads.geojson" };
+                              tiles: [ORIGIN + "/tiles/{z}/{x}/{y}.mvt"] } };
+if (HAS_ROADS) packSources.roads =
+  { type: "geojson", data: ORIGIN + "/roads.geojson" };
 if (HAS_RUNWAYS) packSources.runways =
-  { type: "geojson", data: "/runways_taxiways.geojson" };
+  { type: "geojson", data: ORIGIN + "/runways_taxiways.geojson" };
 
 const packLayers = [
   { id: "land", type: "background", paint: { "background-color": "#e9e6de" } },
