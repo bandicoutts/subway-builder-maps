@@ -1,0 +1,94 @@
+# TYO benchmark shot list (SUB-37 harness): 18 fixed locations on jelegend's
+# Greater Tokyo (Railyard, code TYO, v0.7.0), the benchmark peer for BOG.
+# Same contract as the BOG golden list: every location is captured twice -
+# the pack render and a satellite reference basemap, side by side - so the
+# benchmark is judged against real Tokyo, not against memory.
+#
+# Anchors are known-answer regression guards, verified against the pack's
+# own roads.geojson (vertex counts per +/-0.02 deg box):
+#   tyo-core-dense      must stay the densest fabric in the set (peak-dense);
+#                       shitamachi core ~2.3k road vertices per box
+#   tyo-west-mountains  real emptiness in the Chichibu/Okutama range
+#                       (must-be-empty: 0 road vertices per box)
+#   tyo-north-mountains real emptiness in the Yamizo range, far NE
+#                       (must-be-empty: 0 road vertices per box)
+#
+# Haneda confirmed in runways_taxiways.geojson: 29 runways + 1,770 taxiways
+# across the pack, Haneda cluster at 139.76-139.80, 35.55. Rendered by
+# tools/render/render_shots.mjs.
+
+pack_ref: satellite   # reference basemap: satellite (Esri World Imagery) | osm | none
+
+shots:
+  - id: tyo-core-dense
+    center: [139.772, 35.728]
+    zooms: [15, 13]
+    verifies: Arakawa/Taito shitamachi (Nippori), densest fabric peak fidelity
+  - id: tyo-historic
+    center: [139.7985, 35.7118]
+    zooms: [13]
+    verifies: Asakusa low-rise around Senso-ji
+  - id: tyo-shinjuku
+    center: [139.7016, 35.6938]
+    zooms: [14]
+    verifies: Dense high-rise core (Shinjuku)
+  - id: tyo-shibuya
+    center: [139.7005, 35.658]
+    zooms: [14]
+    verifies: Densest road-mesh cell in the set (Shibuya, ~3.8k vertices/box)
+  - id: tyo-ikebukuro
+    center: [139.711, 35.7295]
+    zooms: [14]
+    verifies: Dense north-center commercial core (Ikebukuro/Toshima)
+  - id: tyo-setagaya
+    center: [139.655, 35.646]
+    zooms: [14]
+    verifies: Dense SW low-rise residential (Setagaya)
+  - id: tyo-yoyogi
+    center: [139.695, 35.676]
+    zooms: [14]
+    verifies: Green space inside the core (Yoyogi Park)
+  - id: tyo-nerima
+    center: [139.651, 35.692]
+    zooms: [14]
+    verifies: NW dense ward (Nerima)
+  - id: tyo-adachi
+    center: [139.781, 35.778]
+    zooms: [14]
+    verifies: North dense ward (Adachi)
+  - id: tyo-kamata
+    center: [139.715, 35.565]
+    zooms: [14]
+    verifies: South dense Ota district (Kamata)
+  - id: tyo-kasai
+    center: [139.873, 35.663]
+    zooms: [14]
+    verifies: Kasai waterfront, bay/river water edges
+  - id: tyo-kawasaki
+    center: [139.7, 35.53]
+    zooms: [14]
+    verifies: Satellite city outside Tokyo Metropolis (Kawasaki, Kanagawa)
+  - id: tyo-narita
+    center: [140.39, 35.76]
+    zooms: [13]
+    verifies: Far-east rural edge near Narita (256 road vertices/box)
+  - id: tyo-haneda
+    center: [139.78, 35.552]
+    zooms: [13]
+    verifies: Tokyo International (Haneda) runways/taxiways render
+  - id: tyo-minuma
+    center: [139.873, 35.9]
+    zooms: [13]
+    verifies: North rural edge + Minuma waterway/wetland (Saitama)
+  - id: tyo-west-mountains
+    center: [139.08, 35.78]
+    zooms: [12]
+    verifies: Real emptiness in the Chichibu/Okutama range (0 road vertices/box)
+  - id: tyo-north-mountains
+    center: [140.1, 36.08]
+    zooms: [13]
+    verifies: Real emptiness in the Yamizo range, far NE (0 road vertices/box)
+  - id: tyo-overview
+    center: [139.75, 35.69]
+    zooms: [11]
+    verifies: Labels, LOD sparseness baseline
