@@ -84,6 +84,11 @@ UA = "subway-builder-maps/0.1 (+https://github.com/bandicoutts/subway-builder-ma
 # Rows to grab from the DANE geoportal download page (sources.residents.url).
 # Each entry is (row text to keep, row text that disqualifies): the
 # 'municipio clase' shapefile must not be mistaken for 'nivel de Municipio'.
+# Fallback only since 2026-12-10: the download page is now a JS single-page
+# app whose raw HTML has no table rows, so the pins live in city.yml
+# (sources.residents.files) and stage_download prefers those. The scrape
+# stays for the day DANE serves static HTML again, and dies loudly with its
+# candidates whenever it finds nothing, as designed.
 GEOPORTAL_ROWS = {
     "manzana": ("nivel de Manzana Censal", None),
     "municipio": (r"nivel de Municipio\b", "clase"),
@@ -213,9 +218,15 @@ def stage_download(cfg):
     res = cfg["sources"]["residents"]
     data_dir = (REPO / res["dir"]).resolve()
     data_dir.mkdir(parents=True, exist_ok=True)
+    pinned = res.get("files") or {}
     results = {}
     for key, row_text in GEOPORTAL_ROWS.items():
-        url = find_geoportal_asset(res["url"], row_text, key)
+        if pinned.get(key):
+            url = pinned[key]
+            print(f"{key}: using the pinned URL from city.yml "
+                  f"(page scrape skipped)")
+        else:
+            url = find_geoportal_asset(res["url"], row_text, key)
         name = url.split("?")[0].split("/")[-1]
         if not name.lower().endswith(".zip"):
             name = key + ".zip"
