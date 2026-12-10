@@ -46,8 +46,15 @@ sources:
     tool: depot MapGen
     osm_extract: data/colombia-latest.osm.pbf   # Geofabrik, pulled 2026-12-10 (data as of 2026-12-08)
     buildings_probe: 194165    # building ways inside bbox at probe time (SUB-8)
-    labels_tiers: null    # DRAFT — set after check_labels output in M1 (SUB-9)
-                        # shape: cities: [...], suburbs: [...], neighborhoods: [...]
+    # Label tiers set 2026-12-10 from probe check_labels counts (SUB-9):
+    # 1270 neighbourhood, 147 hamlet, 131 quarter, 129 locality, 37 suburb,
+    # 12 town, 11 village, 3 city. Excluded: farm, isolated_dwelling, square,
+    # municipality, subregion, state (non-settlement or duplicate coverage).
+    # The 1270 neighbourhoods are the density risk; trim tiers if z13+ tiles clutter.
+    labels_tiers:
+      cities: [city, town]
+      suburbs: [suburb, village]
+      neighborhoods: [neighbourhood, quarter, locality, hamlet]
 
 build:
   maxzoom: 15
